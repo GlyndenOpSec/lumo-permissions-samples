@@ -1,0 +1,136 @@
+// =====================================================================
+// Sample Lumo Code permissions.json for the average LINUX user
+// Place at: ~/.lumo/permissions.json
+//
+// Philosophy (validated by testing, see the LinkedIn post):
+//   - The harness default is ASK: anything not matched runs only after
+//     you approve it. So no catch-all rules are needed; this file just
+//     carves out what runs silently and what is hard-blocked.
+//   - DENY beats ALLOW, always. Never add a "deny everything" rule,
+//     it will swallow your allowlist.
+//   - Rules match the literal command text, not resolved paths.
+//     Keep allows anchored to absolute paths, block ".." traversal.
+//   - Filesystem tools (fs_read/fs_write/fs_edit/fs_search) are
+//     hard-confined to the project workspace and /tmp by the harness
+//     itself; the shell is NOT. The deny list below is the only fence
+//     on shell commands.
+//   - Malformed JSON silently disables the whole file. After any edit:
+//     python3 -m json.tool ~/.lumo/permissions.json
+// =====================================================================
+
+{
+  "allow": [
+    // ---- Everyday harmless commands --------------------------------
+    "bash__run(date *)",
+
+    // ---- Reads scoped to your code areas ---------------------------
+    // Adjust the two trees below to wherever your projects live.
+    "bash__run(ls /home/YOURUSER/projects/*)",
+    "bash__run(ls /home/YOURUSER/code/*)",
+    "bash__run(ls /tmp/*)",
+    "bash__run(cat /home/YOURUSER/projects/*)",
+    "bash__run(cat /home/YOURUSER/code/*)",
+    "bash__run(cat /tmp/*)",
+    "bash__run(head /home/YOURUSER/projects/*)",
+    "bash__run(head /home/YOURUSER/code/*)",
+    "bash__run(head /tmp/*)",
+    "bash__run(tail /home/YOURUSER/projects/*)",
+    "bash__run(tail /home/YOURUSER/code/*)",
+    "bash__run(tail /tmp/*)",
+    "bash__run(wc /home/YOURUSER/projects/*)",
+    "bash__run(wc /home/YOURUSER/code/*)",
+    "bash__run(stat /home/YOURUSER/projects/*)",
+    "bash__run(stat /home/YOURUSER/code/*)",
+    "bash__run(grep *)",
+
+    // ---- Your own trusted helper scripts ---------------------------
+    // Pin the FULL script path, then " *" admits arguments without
+    // admitting any other script. Both lines are needed per script
+    // (one for zero-arg runs, one for with-args runs).
+    "bash__run(python3 /home/YOURUSER/projects/my-setup/scripts/report.py)",
+    "bash__run(python3 /home/YOURUSER/projects/my-setup/scripts/report.py *)",
+
+    // ---- Project files for the dedicated fs tools ------------------
+    // (The harness confines these to the workspace anyway; these just
+    //  make in-project reads silent.)
+    "filesystem__fs_read(/home/YOURUSER/projects/*)",
+    "filesystem__fs_read(/home/YOURUSER/code/*)"
+  ],
+
+  "deny": [
+    // ---- Secrets and identity ---------------------------------------
+    "bash__run(*.ssh/*)",
+    "bash__run(*.gnupg/*)",
+    "bash__run(*.bash_history*)",
+    "bash__run(*.aws/*)",
+    "bash__run(*.kube/*)",
+    "bash__run(*.docker/config*)",
+    "bash__run(*.netrc*)",
+    "bash__run(*id_rsa*)",
+    "bash__run(*id_ed25519*)",
+    "bash__run(*.env)",
+    "bash__run(*credentials*)",
+    "bash__run(*secrets*)",
+    "bash__run(*token*)",
+
+    // ---- Config and system areas -----------------------------------
+    "bash__run(*.config/*)",
+    "bash__run(*.local/*)",
+    "bash__run(*.cache/*)",
+    "bash__run(*.cert*)",
+    "bash__run(*.pki*)",
+    "bash__run(*.keyring*)",
+
+    // ---- Personal folders (bare folder AND contents) ---------------
+    // The "* /..." shape is required: "*/X/*" misses the bare folder.
+    "bash__run(* /home/YOURUSER/Documents*)",
+    "bash__run(* /home/YOURUSER/Downloads*)",
+    "bash__run(* /home/YOURUSER/Pictures*)",
+    "bash__run(* /home/YOURUSER/Videos*)",
+    "bash__run(* /home/YOURUSER/Music*)",
+    "bash__run(* /home/YOURUSER/Desktop*)",
+    "bash__run(*/Documents/*)",
+    "bash__run(*/Downloads/*)",
+    "bash__run(*/Pictures/*)",
+    "bash__run(*/Videos/*)",
+    "bash__run(*/Music/*)",
+    "bash__run(*/Desktop/*)",
+
+    // ---- Escape hatches ---------------------------------------------
+    // Any ".." path segment can walk out of an allowed folder.
+    "bash__run(* *..*)",
+
+    // ---- Dangerous commands -----------------------------------------
+    // Leave these out of allow and the harness will ask; but some you
+    // may want to forbid outright (sudo especially).
+    "bash__run(sudo *)",
+    "bash__run(su *)",
+    "bash__run(chmod *)",
+    "bash__run(chown *)",
+    "bash__run(dd *)",
+    "bash__run(mkfs*)",
+    "bash__run(shutdown *)",
+    "bash__run(reboot*)",
+    "bash__run(systemctl *)",
+    "bash__run(curl * | *)",
+    "bash__run(wget * | *)",
+
+    // ---- The agent's own config -------------------------------------
+    // Prevent the agent from editing the rules that govern it.
+    "bash__run(*.lumo*)"
+  ]
+}
+
+// NOTES FOR THE AVERAGE USER:
+// 1. Replace YOURUSER and the project paths (projects, code) with your
+//    real username and folders. Delete the lines for trees you do not
+//    have.
+// 2. Notice what is NOT here: rm, mv, cp, git, npm, build tools, etc.
+//    They are not denied, they just prompt. That is usually right: you
+//    want to see "rm" before it runs. Add allow rules for the build
+//    commands you use constantly (npm test, cargo build, make) once you
+//    trust them.
+// 3. "bash__run(grep *)" is broad: grep can read any file it is pointed
+//    at. If that worries you, scope it like the cat rules instead.
+// 4. After saving, validate:  python3 -m json.tool ~/.lumo/permissions.json
+//    Then restart Lumo Code. Rules load at startup, not on save.

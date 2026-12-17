@@ -1,0 +1,158 @@
+// =====================================================================
+// Sample Lumo Code permissions.json for the average WINDOWS user
+// Place at: %USERPROFILE%\.lumo\permissions.json
+//            (usually C:\Users\<you>\.lumo\permissions.json)
+//
+// Philosophy (validated by testing, see the LinkedIn post):
+//   - The harness default is ASK: anything not matched runs only after
+//     you approve it. So no catch-all rules are needed; this file just
+//     carves out what runs silently and what is hard-blocked.
+//   - DENY beats ALLOW, always. Never add a "deny everything" rule,
+//     it will swallow your allowlist.
+//   - Rules match the literal command text, not resolved paths.
+//     Keep allows anchored to absolute paths, block ".." traversal.
+//   - Filesystem tools (fs_read/fs_write/fs_edit/fs_search) are
+//     hard-confined to the project workspace and the temp folder by
+//     the harness itself; the shell is NOT. The deny list below is the
+//     only fence on shell commands.
+//   - Malformed JSON silently disables the whole file. After any edit,
+//     validate the JSON (paste into any JSON validator, or run
+//     PowerShell: Get-Content $env:USERPROFILE\.lumo\permissions.json
+//     | ConvertFrom-Json )
+// =====================================================================
+//
+// PATH STYLE WARNING: Windows commands work with both forward and
+// backslash separators, and the drive letter casing varies (C: vs c:).
+// These rules match TEXT, so cover the shapes you actually see in the
+// agent's commands. Forward slashes are used below because they are
+// what most cross-platform tools emit; if your agent emits backslashes,
+// duplicate the rules with backslashes.
+
+{
+  "allow": [
+    // ---- Everyday harmless commands --------------------------------
+    "bash__run(date *)",
+
+    // ---- Reads scoped to your code areas ---------------------------
+    // Adjust the trees below to wherever your projects live.
+    "bash__run(ls C:/Users/YOURUSER/projects/*)",
+    "bash__run(ls C:/Users/YOURUSER/code/*)",
+    "bash__run(ls /c/Users/YOURUSER/projects/*)",
+    "bash__run(ls /c/Users/YOURUSER/code/*)",
+    "bash__run(ls $TMPDIR/*)",
+    "bash__run(cat C:/Users/YOURUSER/projects/*)",
+    "bash__run(cat C:/Users/YOURUSER/code/*)",
+    "bash__run(cat /c/Users/YOURUSER/projects/*)",
+    "bash__run(cat /c/Users/YOURUSER/code/*)",
+    "bash__run(head C:/Users/YOURUSER/projects/*)",
+    "bash__run(head C:/Users/YOURUSER/code/*)",
+    "bash__run(tail C:/Users/YOURUSER/projects/*)",
+    "bash__run(tail C:/Users/YOURUSER/code/*)",
+    "bash__run(wc C:/Users/YOURUSER/projects/*)",
+    "bash__run(wc C:/Users/YOURUSER/code/*)",
+    "bash__run(stat C:/Users/YOURUSER/projects/*)",
+    "bash__run(stat C:/Users/YOURUSER/code/*)",
+    "bash__run(grep *)",
+
+    // ---- Version control basics (safe, frequently used) -------------
+    "bash__run(git status*)",
+    "bash__run(git log*)",
+    "bash__run(git diff*)",
+    "bash__run(git branch*)",
+
+    // ---- Your own trusted helper scripts ---------------------------
+    // Pin the FULL script path, then " *" admits arguments without
+    // admitting any other script. Both lines are needed per script.
+    "bash__run(python C:/Users/YOURUSER/projects/my-setup/scripts/report.py)",
+    "bash__run(python C:/Users/YOURUSER/projects/my-setup/scripts/report.py *)",
+
+    // ---- Project files for the dedicated fs tools ------------------
+    "filesystem__fs_read(C:/Users/YOURUSER/projects/*)",
+    "filesystem__fs_read(C:/Users/YOURUSER/code/*)"
+  ],
+
+  "deny": [
+    // ---- Credentials and identity ------------------------------------
+    "bash__run(*.ssh/*)",
+    "bash__run(*id_rsa*)",
+    "bash__run(*id_ed25519*)",
+    "bash__run(*.rdp*)",
+    "bash__run(*.pfx*)",
+    "bash__run(*.p12*)",
+    "bash__run(*.kdbx*)",
+    "bash__run(*.env)",
+    "bash__run(*credentials*)",
+    "bash__run(*secrets*)",
+    "bash__run(*token*)",
+    "bash__run(*NTUSER*)",
+    "bash__run(*SAM*)",
+    "bash__run(*System32/config*)",
+
+    // ---- App data where browsers and mail clients keep state --------
+    "bash__run(*AppData/*)",
+    "bash__run(*.vscode/*)",
+
+    // ---- Personal folders (bare folder AND contents) ---------------
+    // The "* ..." shape is required: "*X*" alone can catch innocent
+    // files whose names merely contain the word.
+    "bash__run(* C:/Users/YOURUSER/Documents*)",
+    "bash__run(* C:/Users/YOURUSER/Downloads*)",
+    "bash__run(* C:/Users/YOURUSER/Pictures*)",
+    "bash__run(* C:/Users/YOURUSER/Videos*)",
+    "bash__run(* C:/Users/YOURUSER/Music*)",
+    "bash__run(* C:/Users/YOURUSER/Desktop*)",
+    "bash__run(* /c/Users/YOURUSER/Documents*)",
+    "bash__run(* /c/Users/YOURUSER/Downloads*)",
+    "bash__run(* /c/Users/YOURUSER/Pictures*)",
+    "bash__run(* /c/Users/YOURUSER/Videos*)",
+    "bash__run(* /c/Users/YOURUSER/Music*)",
+    "bash__run(* /c/Users/YOURUSER/Desktop*)",
+    "bash__run(*/Documents/*)",
+    "bash__run(*/Downloads/*)",
+    "bash__run(*/Pictures/*)",
+    "bash__run(*/Videos/*)",
+    "bash__run(*/Music/*)",
+    "bash__run(*/Desktop/*)",
+
+    // ---- Escape hatches ---------------------------------------------
+    // Any ".." path segment can walk out of an allowed folder.
+    "bash__run(* *..*)",
+
+    // ---- Dangerous commands -----------------------------------------
+    // Elevated and system-mutating commands should never run silently.
+    "bash__run(*reg add*)",
+    "bash__run(*reg delete*)",
+    "bash__run(*regedit*)",
+    "bash__run(*Remove-Item*)",
+    "bash__run(*Format-Volume*)",
+    "bash__run(*shutdown*)",
+    "bash__run(*taskkill*)",
+    "bash__run(*schtasks*)",
+    "bash__run(*Invoke-Expression*)",
+    "bash__run(*iex *)",
+    "bash__run(*Set-ExecutionPolicy*)",
+    "bash__run(*Start-Process*)",
+    "bash__run(curl * | *)",
+    "bash__run(wget * | *)",
+
+    // ---- The agent's own config -------------------------------------
+    // Prevent the agent from editing the rules that govern it.
+    "bash__run(*.lumo*)"
+  ]
+}
+
+// NOTES FOR THE AVERAGE USER:
+// 1. Replace YOURUSER and the project paths (projects, code) with your
+//    real username and folders. Delete the lines for trees you do not
+//    have.
+// 2. Notice what is NOT here: del, move, copy, npm, builds, git commit,
+//    etc. They are not denied, they just prompt. That is usually right:
+//    you want to see destructive commands before they run. Add allow
+//    rules for the ones you use constantly once you trust them.
+// 3. "bash__run(grep *)" is broad: grep can read any file it is pointed
+//    at. If that worries you, scope it like the cat rules instead.
+// 4. PowerShell command shapes differ (spaces in cmdlets, quoting).
+//    If your agent uses PowerShell primarily, add matching rules with
+//    the cmdlet spellings after watching what it actually emits.
+// 5. After saving, validate the JSON, then restart Lumo Code. Rules
+//    load at startup, not on save.
